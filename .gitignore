@@ -20,5 +20,7 @@ htmlcov/
 # Local gh-aw action-resolution cache
 .github/aw/actions-lock.json
 
-# Python packaging metadata from editable installs
+# Python packaging artifacts
+dist/
+build/
 *.egg-info/
