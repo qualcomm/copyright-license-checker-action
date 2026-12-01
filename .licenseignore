@@ -2,14 +2,22 @@
 # exercise the checker itself; they are not real license grants.
 tests/**
 
-# These files contain license lists or mapping tables that scancode mistakes
-# for added licenses. All other logic files are checked by the action itself.
-scanner/licenses.py
-scanner/config.py
-
 # The action's scanner implementation embeds detection signatures that its
 # own checks identify as proprietary licenses or removed copyright text.
-scanner/license_scancode.py
-scanner/copyright_checker.py
+src/copyright_license_checker/config.py
+src/copyright_license_checker/license_scancode.py
+src/copyright_license_checker/copyright_checker.py
+
+# Compatibility shims only forward legacy imports and entry points to the
+# packaged implementation, so exclude them from source compliance checks.
 main.py
+scanner/__init__.py
+scanner/config.py
+scanner/copyright_checker.py
+scanner/file_types.py
+scanner/ignore_config.py
+scanner/license_scancode.py
+scanner/licenses.py
+scanner/patch.py
+
 .licenseignore

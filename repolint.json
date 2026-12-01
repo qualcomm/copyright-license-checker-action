@@ -1,0 +1,43 @@
+{
+  "$schema": "https://raw.githubusercontent.com/todogroup/repolinter/master/rulesets/schema.json",
+  "version": 2,
+  "extends": "https://raw.githubusercontent.com/qualcomm/.github/main/repolint.json",
+  "rules": {
+    "source-license-headers-exist": {
+      "rule": {
+        "options": {
+          "skip-paths-matching": {
+            "patterns": [
+              ".eslintrc.js",
+              "babel.config.js",
+              "build/",
+              "jest.config.js",
+              "node_modules/",
+              "types/",
+              "uthash.h",
+              "^(?:main\\.py|scanner/(?:__init__|config|copyright_checker|file_types|ignore_config|license_scancode|licenses|patch)\\.py)$"
+            ]
+          }
+        }
+      }
+    },
+    "source-qualcomm-license-headers-exist": {
+      "rule": {
+        "options": {
+          "skip-paths-matching": {
+            "patterns": [
+              ".eslintrc.js",
+              "babel.config.js",
+              "build/",
+              "jest.config.js",
+              "node_modules/",
+              "types/",
+              "uthash.h",
+              "^(?:main\\.py|scanner/(?:__init__|config|copyright_checker|file_types|ignore_config|license_scancode|licenses|patch)\\.py)$"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -98,14 +98,24 @@ class TestIgnoreConfigMatching(IgnoreConfigTestCase):
         config = IgnoreConfig(str(repository_ignore))
 
         for file_path in (
-            "scanner/licenses.py",
-            "scanner/config.py",
-            "scanner/license_scancode.py",
-            "scanner/copyright_checker.py",
             "main.py",
+            "scanner/__init__.py",
+            "scanner/config.py",
+            "scanner/copyright_checker.py",
+            "scanner/file_types.py",
+            "scanner/ignore_config.py",
+            "scanner/license_scancode.py",
+            "scanner/licenses.py",
+            "scanner/patch.py",
+            "src/copyright_license_checker/config.py",
+            "src/copyright_license_checker/copyright_checker.py",
+            "src/copyright_license_checker/license_scancode.py",
         ):
             with self.subTest(file_path=file_path):
                 self.assertTrue(config.is_excluded(file_path))
+
+        self.assertFalse(config.is_excluded("scanner/repo_files.py"))
+        self.assertFalse(config.is_excluded("src/copyright_license_checker/cli.py"))
 
 
 if __name__ == "__main__":
