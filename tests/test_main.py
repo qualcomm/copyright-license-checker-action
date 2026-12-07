@@ -327,6 +327,25 @@ class TestMainEntryPoint(LicenseFileTestCase):
                     main.legacy_main()
         return buffer.getvalue(), caught.exception.code
 
+    def test_legacy_main_attribute_raises_system_exit_with_status(self):
+        """main.main() keeps the historical SystemExit contract for legacy launchers."""
+        license_checker = MagicMock()
+        license_checker.run.return_value = ({"src/a.c": ["blocking"]}, {})
+        copyright_checker = MagicMock()
+        copyright_checker.run.return_value = {}
+
+        with (
+            mock_patch.object(sys, "argv", ["main.py", "pr.patch", "org/repo"]),
+            mock_patch("main.Patch"),
+            mock_patch("main.LicenseChecker", return_value=license_checker),
+            mock_patch("main.CopyrightChecker", return_value=copyright_checker),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            with self.assertRaises(SystemExit) as caught:
+                main.main()
+
+        self.assertEqual(caught.exception.code, 1)
+
     def test_blocking_issues_emit_error_annotations(self):
         """Blocking issues create file-level GitHub Actions errors."""
         with mock_patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}):
