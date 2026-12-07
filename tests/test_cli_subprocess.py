@@ -201,6 +201,16 @@ class TestLegacyCliSubprocess(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertIn("No license or copyright issues detected", result.stdout)
 
+    def test_module_cli_derives_default_repo_name_from_relative_repo_root(self) -> None:
+        """A relative --repo-root of '.' still yields the directory name for config lookup."""
+        repository = self.workspace / "meta-qcom-kernel"
+        repository.mkdir()
+        self._write_patch(repository)
+
+        result = self._run_module("change.patch", "--repo-root", ".", cwd=repository)
+
+        self.assertIn("Using license from config: GPL-2.0", result.stdout)
+
     def test_module_cli_maps_invalid_paths_and_scancode_failure_to_contract_codes(self) -> None:
         """The new CLI reserves codes 2 and 3 for usage and operational errors."""
         caller = self.workspace / "caller"

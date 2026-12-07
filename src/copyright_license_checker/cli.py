@@ -477,7 +477,7 @@ def main(argv: list[str] | None = None) -> int:
     """Run the new CLI and map invalid input and execution failures to exit codes."""
     args = parse_cli_args(argv)
     patch_path = Path(args.patch_file).expanduser()
-    repo_root = args.repo_root.expanduser()
+    repo_root = args.repo_root.expanduser().resolve()
     if not patch_path.is_file():
         print(f"error: patch file is not readable: {patch_path}", file=sys.stderr)
         return 2
