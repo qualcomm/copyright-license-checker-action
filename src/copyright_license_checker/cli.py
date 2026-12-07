@@ -26,15 +26,20 @@ from .patch import Patch
 LOG_PREFIX = "< file license/copyright check >"
 
 
-def detect_license_from_file(license_file_path: Path | str) -> str:
+def detect_license_from_file(license_file_path: Path | str, strict: bool = False) -> str:
     """
     Detect the license from a LICENSE file using scancode.
 
     Args:
         license_file_path (str): Path to the LICENSE file.
+        strict (bool): Raise instead of warning when ScanCode cannot run or
+            produces unreadable output. Legacy callers keep the lenient default.
 
     Returns:
         str: The detected SPDX license identifier, or None if detection fails.
+
+    Raises:
+        CheckerExecutionError: If strict and ScanCode fails operationally.
     """
     license_file_path = Path(license_file_path)
     if not license_file_path.exists():
@@ -71,6 +76,13 @@ def detect_license_from_file(license_file_path: Path | str) -> str:
                         return license_detections[0].get("license_expression_spdx", None)
 
             return None
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
+        if strict:
+            raise CheckerExecutionError(
+                f"ScanCode could not inspect {license_file_path}: {exc}"
+            ) from exc
+        print(f"Warning: Failed to detect license from {license_file_path}: {exc}")
+        return None
     # TODO: pylint wants specific exception types here (broad-exception-caught).
     # subprocess failures, JSON parse errors, and missing keys are all handled
     # identically (log + return None), so a broad catch is deliberate; revisit
@@ -80,7 +92,7 @@ def detect_license_from_file(license_file_path: Path | str) -> str:
         return None
 
 
-def get_license(repo_name: str, repo_root: Path | None = None) -> str:
+def get_license(repo_name: str, repo_root: Path | None = None, strict: bool = False) -> str:
     """
     Detect the license from the project's LICENSE file.
     Falls back to config file lookup if LICENSE file is not found or detection fails.
@@ -90,6 +102,8 @@ def get_license(repo_name: str, repo_root: Path | None = None) -> str:
         repo_name (str): The name of the repository.
         repo_root (Path | None): Root containing the license file. Defaults to
             the current directory for legacy callers.
+        strict (bool): Propagate ScanCode operational failures as
+            CheckerExecutionError instead of falling back to config.
 
     Returns:
         str: The license of the repository.
@@ -116,7 +130,7 @@ def get_license(repo_name: str, repo_root: Path | None = None) -> str:
         license_path = root / license_file
         if license_path.exists():
             print(f"{LOG_PREFIX} Found license file: {license_file}")
-            detected_license = detect_license_from_file(license_path)
+            detected_license = detect_license_from_file(license_path, strict=strict)
             if detected_license:
                 print(f"{LOG_PREFIX} Detected license: {detected_license}")
                 # If detected license contains "bsd" (case-insensitive), treat as default license
@@ -368,7 +382,9 @@ def resolve_internal_entities(proprietary_entities: str) -> list:
     return DEFAULT_INTERNAL_ENTITIES + extra
 
 
-def resolve_allowed_licenses(mode: str, repo_name: str, repo_root: Path | None = None) -> tuple:
+def resolve_allowed_licenses(
+    mode: str, repo_name: str, repo_root: Path | None = None, strict: bool = False
+) -> tuple:
     """
     Resolve the repository license and allowed-license baseline.
 
@@ -382,7 +398,7 @@ def resolve_allowed_licenses(mode: str, repo_name: str, repo_root: Path | None =
     if mode == "proprietary":
         return "proprietary", PERMISSIVE_LICENSES
 
-    repo_license = get_license(repo_name, repo_root)
+    repo_license = get_license(repo_name, repo_root, strict=strict)
     if repo_license in PERMISSIVE_LICENSES:
         return repo_license, PERMISSIVE_LICENSES
     if is_copyleft(repo_license):
@@ -427,8 +443,14 @@ def _route_issues(
     return flagged_files, warning_files
 
 
-def run_check(
-    patch_path: Path, repo_name: str, repo_root: Path, mode: str, proprietary_entities: str
+def run_check(  # pylint: disable=too-many-arguments
+    patch_path: Path,
+    repo_name: str,
+    repo_root: Path,
+    mode: str,
+    proprietary_entities: str,
+    *,
+    strict: bool = False,
 ) -> int:
     """Run the checker and return its compliance exit status."""
     # pylint: disable=too-many-locals
@@ -437,7 +459,9 @@ def run_check(
 
     patch = Patch(patch_path, repo_root / ".licenseignore")
     internal_entities = resolve_internal_entities(proprietary_entities)
-    repo_license, allowed_licenses = resolve_allowed_licenses(mode, repo_name, repo_root)
+    repo_license, allowed_licenses = resolve_allowed_licenses(
+        mode, repo_name, repo_root, strict=strict
+    )
 
     license_checker = LicenseChecker(
         patch,
@@ -509,6 +533,7 @@ def main(argv: list[str] | None = None) -> int:
             repo_root,
             args.mode,
             args.proprietary_entities,
+            strict=True,
         )
     except InvalidConfigurationError as exc:
         print(f"error: {exc}", file=sys.stderr)

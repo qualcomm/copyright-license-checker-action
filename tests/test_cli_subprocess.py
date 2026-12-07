@@ -245,6 +245,26 @@ class TestLegacyCliSubprocess(unittest.TestCase):
         self.assertEqual(ignore_directory.returncode, 2)
         self.assertIn(".licenseignore", ignore_directory.stderr)
 
+    def test_module_cli_fails_when_license_discovery_scancode_fails(self) -> None:
+        """A ScanCode failure while reading LICENSE is not hidden by the config fallback."""
+        caller = self.workspace / "caller"
+        caller.mkdir()
+        self._write_patch(caller)
+        (caller / ".licenseignore").write_text("src/example.py\n", encoding="utf-8")
+        (caller / "LICENSE").write_text("license text\n", encoding="utf-8")
+
+        module = self._run_module(
+            "change.patch", cwd=caller, extra_environment={"SCANCODE_EXIT_CODE": "9"}
+        )
+        legacy = self._run_main(
+            "change.patch", "org/repo", cwd=caller, extra_environment={"SCANCODE_EXIT_CODE": "9"}
+        )
+
+        self.assertEqual(module.returncode, 3)
+        self.assertIn("ScanCode could not inspect", module.stderr)
+        self.assertEqual(legacy.returncode, 0)
+        self.assertIn("Failed to detect license", legacy.stdout)
+
     def test_blocking_finding_preserves_report_and_exit_code(self) -> None:
         """An incompatible license renders the established blocking report."""
         caller = self.workspace / "caller"
