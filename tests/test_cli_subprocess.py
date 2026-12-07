@@ -127,6 +127,7 @@ class TestLegacyCliSubprocess(unittest.TestCase):
             f"{self.source_root / 'src'}{os.pathsep}{environment.get('PYTHONPATH', '')}"
         )
         environment["SCANCODE_DETECTIONS"] = json.dumps(detections or {})
+        environment["SCANCODE_STUB_PYTHON"] = sys.executable
         if extra_environment:
             environment.update(extra_environment)
         return subprocess.run(
