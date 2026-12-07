@@ -229,6 +229,22 @@ class TestLegacyCliSubprocess(unittest.TestCase):
         self.assertEqual(failed_scancode.returncode, 3)
         self.assertIn("checker execution failed", failed_scancode.stderr)
 
+    def test_module_cli_maps_unreadable_input_files_to_invalid_input_code(self) -> None:
+        """Non-UTF-8 patches and unreadable ignore files are input errors, not crashes."""
+        caller = self.workspace / "caller"
+        caller.mkdir()
+        (caller / "binary.patch").write_bytes(b"\xff\xfe\x00")
+        self._write_patch(caller)
+        (caller / ".licenseignore").mkdir()
+
+        binary_patch = self._run_module("binary.patch", cwd=caller)
+        ignore_directory = self._run_module("change.patch", cwd=caller)
+
+        self.assertEqual(binary_patch.returncode, 2)
+        self.assertIn("input file is not readable", binary_patch.stderr)
+        self.assertEqual(ignore_directory.returncode, 2)
+        self.assertIn(".licenseignore", ignore_directory.stderr)
+
     def test_blocking_finding_preserves_report_and_exit_code(self) -> None:
         """An incompatible license renders the established blocking report."""
         caller = self.workspace / "caller"

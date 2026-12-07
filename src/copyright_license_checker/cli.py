@@ -13,7 +13,7 @@ from pathlib import Path
 
 from . import config
 from .copyright_checker import CopyrightChecker, DEFAULT_INTERNAL_ENTITIES
-from .exceptions import CheckerExecutionError
+from .exceptions import CheckerExecutionError, InvalidConfigurationError
 from .license_scancode import LicenseChecker
 from .licenses import (
     COPYLEFT_LICENSES,
@@ -473,6 +473,22 @@ def legacy_main() -> None:
     )
 
 
+def _validate_input_files(patch_path: Path, ignore_path: Path) -> None:
+    """
+    Ensure the patch and optional ignore file can be read as UTF-8 text.
+
+    Raises:
+        InvalidConfigurationError: If either file cannot be read or decoded.
+    """
+    for path, required in ((patch_path, True), (ignore_path, False)):
+        if not required and not path.exists():
+            continue
+        try:
+            path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            raise InvalidConfigurationError(f"input file is not readable: {path}: {exc}") from exc
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the new CLI and map invalid input and execution failures to exit codes."""
     args = parse_cli_args(argv)
@@ -486,6 +502,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     try:
+        _validate_input_files(patch_path, repo_root / ".licenseignore")
         return run_check(
             patch_path,
             args.repo_name or repo_root.name,
@@ -493,6 +510,9 @@ def main(argv: list[str] | None = None) -> int:
             args.mode,
             args.proprietary_entities,
         )
+    except InvalidConfigurationError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     except (
         CheckerExecutionError,
         OSError,
