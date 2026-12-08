@@ -127,26 +127,39 @@ class LicenseChecker:
                 )
                 with open(output_file, "r", encoding="utf-8") as f:
                     data = json.load(f)
-            except (OSError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
+            except (
+                OSError,
+                subprocess.SubprocessError,
+                UnicodeDecodeError,
+                json.JSONDecodeError,
+            ) as exc:
                 raise CheckerExecutionError("ScanCode could not inspect the patch") from exc
 
-            results = {}
-            for file_result in data.get("files", []):
-                if file_result["type"] != "file":
-                    continue
+            try:
+                return self._parse_scancode_report(data, file_map)
+            except (KeyError, IndexError, TypeError, AttributeError) as exc:
+                raise CheckerExecutionError("ScanCode produced an unexpected report") from exc
 
-                filename = os.path.basename(file_result["path"])
-                if filename not in file_map:
-                    continue
+    @staticmethod
+    def _parse_scancode_report(data: dict, file_map: dict) -> dict:
+        """Map a ScanCode JSON report onto (change index, content type) license results."""
+        results = {}
+        for file_result in data.get("files", []):
+            if file_result["type"] != "file":
+                continue
 
-                licenses = ""
-                if len(file_result.get("license_detections", [])):
-                    licenses = file_result["license_detections"][0]["license_expression_spdx"]
+            filename = os.path.basename(file_result["path"])
+            if filename not in file_map:
+                continue
 
-                change_idx, content_type = file_map[filename]
-                results[(change_idx, content_type)] = licenses
+            licenses = ""
+            if len(file_result.get("license_detections", [])):
+                licenses = file_result["license_detections"][0]["license_expression_spdx"]
 
-            return results
+            change_idx, content_type = file_map[filename]
+            results[(change_idx, content_type)] = licenses
+
+        return results
 
     def is_source_file(self, file_name: str) -> bool:
         """
