@@ -290,6 +290,28 @@ class TestLegacyCliSubprocess(unittest.TestCase):
         self.assertEqual(legacy.returncode, 0)
         self.assertIn("Failed to detect license", legacy.stdout)
 
+    def test_module_cli_fails_when_license_discovery_report_is_malformed(self) -> None:
+        """Malformed ScanCode output for LICENSE is not hidden by the config fallback."""
+        caller = self.workspace / "caller"
+        caller.mkdir()
+        self._write_patch(caller)
+        (caller / ".licenseignore").write_text("src/example.py\n", encoding="utf-8")
+        (caller / "LICENSE").write_text("license text\n", encoding="utf-8")
+
+        for bad_report in ("binary", "missing_type"):
+            with self.subTest(bad_report=bad_report):
+                environment = {"SCANCODE_BAD_REPORT": bad_report}
+                module = self._run_module("change.patch", cwd=caller, extra_environment=environment)
+                legacy = self._run_main(
+                    "change.patch", "org/repo", cwd=caller, extra_environment=environment
+                )
+
+                self.assertEqual(module.returncode, 3)
+                self.assertIn("ScanCode could not inspect", module.stderr)
+                self.assertNotIn("Traceback", module.stderr)
+                self.assertEqual(legacy.returncode, 0)
+                self.assertIn("Failed to detect license", legacy.stdout)
+
     def test_blocking_finding_preserves_report_and_exit_code(self) -> None:
         """An incompatible license renders the established blocking report."""
         caller = self.workspace / "caller"
