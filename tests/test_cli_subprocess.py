@@ -236,6 +236,24 @@ class TestLegacyCliSubprocess(unittest.TestCase):
         self.assertEqual(failed_scancode.returncode, 3)
         self.assertIn("checker execution failed", failed_scancode.stderr)
 
+    def test_module_cli_rejects_unexpandable_paths(self) -> None:
+        """An unknown home directory is an input error for either path argument."""
+        self._write_patch(self.workspace)
+        unknown_home = "~__copyright_license_checker_no_such_user__"
+        # Windows only guesses another user's home if USERPROFILE matches USERNAME.
+        environment = {"USERPROFILE": str(self.workspace / "test-home"), "USERNAME": "test-user"}
+        for argument, args in (
+            ("patch_file", (f"{unknown_home}/change.patch",)),
+            ("--repo-root", ("change.patch", "--repo-root", unknown_home)),
+        ):
+            with self.subTest(argument=argument):
+                result = self._run_module(*args, cwd=self.workspace, extra_environment=environment)
+
+                self.assertEqual(result.returncode, 2)
+                self.assertIn(f"cannot resolve {argument}", result.stderr)
+                self.assertIn(unknown_home, result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+
     def test_module_cli_maps_unreadable_input_files_to_invalid_input_code(self) -> None:
         """Non-UTF-8 patches and unreadable ignore files are input errors, not crashes."""
         caller = self.workspace / "caller"

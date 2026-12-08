@@ -522,19 +522,26 @@ def _validate_input_files(patch_path: Path, ignore_path: Path) -> None:
             raise InvalidConfigurationError(f"input file is not readable: {path}: {exc}") from exc
 
 
+def _normalize_cli_path(path: Path, argument: str, *, resolve: bool = False) -> Path:
+    """Expand a CLI path, resolving it only when an absolute path is needed."""
+    try:
+        expanded = path.expanduser()
+        return expanded.resolve() if resolve else expanded
+    except (OSError, RuntimeError) as exc:
+        raise InvalidConfigurationError(f"cannot resolve {argument} {path}: {exc}") from exc
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the new CLI and map invalid input and execution failures to exit codes."""
     args = parse_cli_args(argv)
-    patch_path = Path(args.patch_file).expanduser()
-    repo_root = args.repo_root.expanduser().resolve()
-    if not patch_path.is_file():
-        print(f"error: patch file is not readable: {patch_path}", file=sys.stderr)
-        return 2
-    if not repo_root.is_dir():
-        print(f"error: repository root is not a directory: {repo_root}", file=sys.stderr)
-        return 2
-
     try:
+        patch_path = _normalize_cli_path(Path(args.patch_file), "patch_file")
+        repo_root = _normalize_cli_path(args.repo_root, "--repo-root", resolve=True)
+        if not patch_path.is_file():
+            raise InvalidConfigurationError(f"patch file is not readable: {patch_path}")
+        if not repo_root.is_dir():
+            raise InvalidConfigurationError(f"repository root is not a directory: {repo_root}")
+
         _validate_input_files(patch_path, repo_root / ".licenseignore")
         return run_check(
             patch_path,
