@@ -76,7 +76,16 @@ def detect_license_from_file(license_file_path: Path | str, strict: bool = False
                         return license_detections[0].get("license_expression_spdx", None)
 
             return None
-    except (OSError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
+    except (
+        OSError,
+        subprocess.SubprocessError,
+        UnicodeDecodeError,
+        json.JSONDecodeError,
+        KeyError,
+        IndexError,
+        TypeError,
+        AttributeError,
+    ) as exc:
         if strict:
             raise CheckerExecutionError(
                 f"ScanCode could not inspect {license_file_path}: {exc}"
