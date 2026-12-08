@@ -60,6 +60,13 @@ class TestLegacyCliSubprocess(unittest.TestCase):
                     sys.exit(exit_code)
 
                 output_file = Path(sys.argv[sys.argv.index("--json-pp") + 1])
+                bad_report = os.environ.get("SCANCODE_BAD_REPORT")
+                if bad_report == "binary":
+                    output_file.write_bytes(b"\\xff\\xfe")
+                    sys.exit(0)
+                if bad_report == "missing_type":
+                    output_file.write_text(json.dumps({"files": [{"path": "x"}]}), encoding="utf-8")
+                    sys.exit(0)
                 target = Path(sys.argv[-1])
                 detections = json.loads(os.environ.get("SCANCODE_DETECTIONS", "{}"))
                 files = target.rglob("*") if target.is_dir() else [target]
@@ -244,6 +251,24 @@ class TestLegacyCliSubprocess(unittest.TestCase):
         self.assertIn("input file is not readable", binary_patch.stderr)
         self.assertEqual(ignore_directory.returncode, 2)
         self.assertIn(".licenseignore", ignore_directory.stderr)
+
+    def test_module_cli_exits_3_for_malformed_scancode_report(self) -> None:
+        """Undecodable or structurally invalid ScanCode output is an execution failure."""
+        caller = self.workspace / "caller"
+        caller.mkdir()
+        self._write_patch(caller)
+
+        for bad_report in ("binary", "missing_type"):
+            with self.subTest(bad_report=bad_report):
+                result = self._run_module(
+                    "change.patch",
+                    cwd=caller,
+                    extra_environment={"SCANCODE_BAD_REPORT": bad_report},
+                )
+
+                self.assertEqual(result.returncode, 3)
+                self.assertIn("ScanCode", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
 
     def test_module_cli_fails_when_license_discovery_scancode_fails(self) -> None:
         """A ScanCode failure while reading LICENSE is not hidden by the config fallback."""
