@@ -36,8 +36,8 @@ def detect_licenses(paths: list) -> dict:
     """
     Scan repository-relative files once and return results keyed by path.
 
-    Raise RuntimeError on staging failures, colliding paths, or unattributed
-    ScanCode errors.
+    Raise RuntimeError on staging failures, colliding paths, unexpected exit
+    codes, or failures not explained by per-file scan errors.
     """
     if not paths:
         return {}
@@ -93,6 +93,12 @@ def detect_licenses(paths: list) -> dict:
             ) from error
 
         files = _parsed_report(data)
+
+        # Exit 1 is expected only when the report contains file-level scan errors.
+        if result.returncode != 0 and (
+            result.returncode != 1 or not any(entry.get("scan_errors") for entry in files)
+        ):
+            raise RuntimeError(f"scancode failed (exit code {result.returncode}): {result.stderr}")
 
     return _results_by_original_path(files, staged_paths)
 
