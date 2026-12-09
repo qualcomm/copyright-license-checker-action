@@ -41,6 +41,21 @@ class TestDetectLicenses(TempCwdMixin, unittest.TestCase):
         # --strip-root has scancode report each path relative to the directory it was given.
         self.assertIn("--strip-root", run.call_args.args[0])
 
+    def test_duplicate_paths_are_staged_once(self):
+        """A repeated path does not cause a second hardlink attempt or lose other files."""
+        detections = {"a.c": "MIT", "b.c": "Apache-2.0"}
+        for path in detections:
+            Path(path).write_text("x\n", encoding="utf-8")
+
+        with scancode_mock_patcher(detections) as run:
+            results = detect_licenses(["a.c", "b.c", "a.c"])
+
+        self.assertEqual(
+            {path: entry["detected_license_expression_spdx"] for path, entry in results.items()},
+            detections,
+        )
+        self.assertEqual(run.call_count, 1)
+
     def test_files_are_hardlinked_not_copied(self):
         """A staged file is a hardlink to the original, not a byte-for-byte copy."""
         Path("a.c").write_text("x\n", encoding="utf-8")
