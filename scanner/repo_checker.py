@@ -58,7 +58,7 @@ def detect_licenses(paths: list) -> dict:
         # Preserve repository-relative paths so ScanCode sees exactly the selected files.
         # Hardlink only; never copy files that cannot be linked.
         input_dir = os.path.join(tmpdir, STAGED_INPUT_DIRNAME)
-        for path in paths:
+        for path in staged_paths.values():
             target = Path(input_dir, path)
             target.parent.mkdir(parents=True, exist_ok=True)
             try:
