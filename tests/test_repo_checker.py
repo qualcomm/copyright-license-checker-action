@@ -160,6 +160,55 @@ class TestDetectLicenses(TempCwdMixin, unittest.TestCase):
         self.assertIn("exit code 2", str(caught.exception))
         self.assertIn("Error: bad option", str(caught.exception))
 
+    def test_unexplained_nonzero_exit_raises_even_with_a_valid_report(self):
+        """A clean report must not hide an unsuccessful ScanCode exit."""
+        Path("a.c").write_text("x\n", encoding="utf-8")
+
+        def fake_run(cmd, **_kwargs):
+            report = {
+                "headers": [{"errors": []}],
+                "files": [
+                    {
+                        "path": "a.c",
+                        "type": "file",
+                        "detected_license_expression_spdx": "MIT",
+                        "scan_errors": [],
+                    }
+                ],
+            }
+            Path(cmd[cmd.index("--json-pp") + 1]).write_text(json.dumps(report), encoding="utf-8")
+            return MagicMock(returncode=1, stderr="Unexpected failure")
+
+        with mock_patch(SUBPROCESS_RUN, side_effect=fake_run):
+            with self.assertRaises(RuntimeError) as caught:
+                detect_licenses(["a.c"])
+        self.assertIn("exit code 1", str(caught.exception))
+        self.assertIn("Unexpected failure", str(caught.exception))
+
+    def test_unexpected_exit_raises_even_with_a_file_error(self):
+        """File errors explain exit 1, not other exit codes or signal termination."""
+        Path("a.c").write_text("x\n", encoding="utf-8")
+
+        for exit_code in (2, -9):
+            with self.subTest(exit_code=exit_code):
+
+                def fake_run(cmd, returncode=exit_code, **_kwargs):
+                    report = {
+                        "headers": [{"errors": ["Path: input/a.c"]}],
+                        "files": [
+                            {"path": "a.c", "type": "file", "scan_errors": ["ERROR: timeout"]}
+                        ],
+                    }
+                    Path(cmd[cmd.index("--json-pp") + 1]).write_text(
+                        json.dumps(report), encoding="utf-8"
+                    )
+                    return MagicMock(returncode=returncode, stderr="")
+
+                with mock_patch(SUBPROCESS_RUN, side_effect=fake_run):
+                    with self.assertRaises(RuntimeError) as caught:
+                        detect_licenses(["a.c"])
+                self.assertIn(f"exit code {exit_code}", str(caught.exception))
+
     def test_unattributed_run_level_error_raises_even_with_a_valid_report(self):
         """A worker that never finished is recorded against the run, not a file; still fails."""
         for path in ("a.c", "b.c"):
