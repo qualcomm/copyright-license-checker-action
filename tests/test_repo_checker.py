@@ -363,6 +363,46 @@ class TestDetectLicenses(TempCwdMixin, unittest.TestCase):
         self.assertEqual(results["a.c"]["detected_license_expression_spdx"], "MIT")
 
 
+class TestInputPathValidation(TempCwdMixin, unittest.TestCase):
+    """detect_licenses requires normalized, repository-relative input paths."""
+
+    def test_invalid_paths_raise_before_staging_and_name_the_full_input(self):
+        """Invalid paths fail with a clear error, even after a valid input."""
+        Path("valid.c").write_text("x\n", encoding="utf-8")
+        for path in (
+            "./a.c",
+            "/tmp/a.c",
+            "../a.c",
+            "src/./a.c",
+            "src/../a.c",
+            "src//a.c",
+            "src/a.c/",
+            "",
+        ):
+            with (
+                self.subTest(path=path),
+                mock_patch(SUBPROCESS_RUN) as run,
+                mock_patch("scanner.repo_checker.tempfile.TemporaryDirectory") as staging_dir,
+            ):
+                with self.assertRaises(RuntimeError) as caught:
+                    detect_licenses(["valid.c", path])
+                self.assertEqual(
+                    str(caught.exception),
+                    f"expected a normalized, repository-relative path, got {path!r}",
+                )
+                staging_dir.assert_not_called()
+                run.assert_not_called()
+
+    def test_backslash_dot_segments_are_not_rejected(self):
+        """Only forward slashes separate input components; backslashes can be filename text."""
+        path = "src\\.\\header.mk"
+        Path(path).write_text("x\n", encoding="utf-8")
+        with scancode_mock_patcher({"src/header.mk": "MIT"}) as run:
+            results = detect_licenses([path])
+        self.assertEqual(results[path]["detected_license_expression_spdx"], "MIT")
+        self.assertEqual(run.call_count, 1)
+
+
 class TestStagedPathCollisions(TempCwdMixin, unittest.TestCase):
     """detect_licenses refuses to guess when two paths would collide in ScanCode's report."""
 
