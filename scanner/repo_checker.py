@@ -34,10 +34,10 @@ def _unattributed_errors(run_errors: list, files: list) -> list:
 
 def detect_licenses(paths: list) -> dict:
     """
-    Scan repository-relative files once and return results keyed by path.
+    Scan normalized, repository-relative files once and return results keyed by path.
 
-    Raise RuntimeError on staging failures, colliding paths, unexpected exit
-    codes, or failures not explained by per-file scan errors.
+    Raise RuntimeError on invalid input paths, staging failures, colliding paths,
+    unexpected exit codes, or failures not explained by per-file scan errors.
     """
     if not paths:
         return {}
@@ -143,7 +143,7 @@ def _predicted_reported_path(path: str) -> str:
 
 def _staged_paths(paths: list) -> dict:
     """
-    Map each path as ScanCode will report it back to its original spelling.
+    Validate input paths and map ScanCode's paths back to their original spelling.
 
     ScanCode walks the real directory tree, so a file's real parent
     directories are resources in their own right, each normalized on its
@@ -159,6 +159,8 @@ def _staged_paths(paths: list) -> dict:
     reported_paths = {}
     for path in paths:
         components = path.split("/")
+        if any(part in ("", ".", "..") for part in components):
+            raise RuntimeError(f"expected a normalized, repository-relative path, got {path!r}")
         for depth in range(1, len(components) + 1):
             real_path = "/".join(components[:depth])
             reported_path = _predicted_reported_path(real_path)
