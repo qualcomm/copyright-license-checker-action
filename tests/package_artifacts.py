@@ -17,9 +17,8 @@ class TestPackageArtifacts(unittest.TestCase):
     """Confirm source and wheel distributions contain the checker package."""
 
     def setUp(self) -> None:
-        """Locate the distributions produced at the repository root."""
-        self.repository_root = Path(__file__).resolve().parent.parent
-        self.distribution_directory = self.repository_root / "dist"
+        """Locate the distributions produced in the package environment."""
+        self.distribution_directory = Path.cwd() / "dist"
 
     def _wheel_path(self) -> Path:
         """Return the one wheel built for this package."""
