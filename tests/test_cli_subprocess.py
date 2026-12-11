@@ -1,10 +1,10 @@
 # Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Characterize the legacy command-line interface in a separate process.
+"""Characterize the command-line interfaces in separate processes.
 
-These tests deliberately invoke ``main.py`` rather than importing it so later
-packaging work preserves the interface used by Action consumers and scripts.
+These tests invoke the installed console command and the legacy ``main.py``
+wrapper rather than importing either implementation directly.
 """
 
 import json
@@ -120,25 +120,23 @@ class TestLegacyCliSubprocess(unittest.TestCase):
             check=False,
         )
 
-    def _run_module(
+    def _run_installed_command(
         self,
         *arguments: str,
         cwd: Path,
         detections: dict[str, str | None] | None = None,
         extra_environment: dict[str, str] | None = None,
     ) -> subprocess.CompletedProcess[str]:
-        """Run the namespaced CLI module with its source directory available."""
+        """Run the installed console command with a controlled environment."""
         environment = os.environ.copy()
         environment["PATH"] = f"{self.scancode_bin}{os.pathsep}{environment.get('PATH', '')}"
-        environment["PYTHONPATH"] = (
-            f"{self.source_root / 'src'}{os.pathsep}{environment.get('PYTHONPATH', '')}"
-        )
         environment["SCANCODE_DETECTIONS"] = json.dumps(detections or {})
         environment["SCANCODE_STUB_PYTHON"] = sys.executable
         if extra_environment:
             environment.update(extra_environment)
+        environment.pop("PYTHONPATH", None)
         return subprocess.run(
-            [sys.executable, "-m", "copyright_license_checker", *arguments],
+            ["copyright-license-checker", *arguments],
             cwd=cwd,
             env=environment,
             capture_output=True,
@@ -165,12 +163,12 @@ class TestLegacyCliSubprocess(unittest.TestCase):
         self.assertIn("patch_file", result.stdout)
         self.assertIn("repo_name", result.stdout)
 
-    def test_module_cli_reports_the_package_version(self) -> None:
-        """The module entry point reports the version used by package metadata."""
+    def test_installed_command_reports_the_package_version(self) -> None:
+        """The installed command reports the version used by package metadata."""
         caller = self.workspace / "caller"
         caller.mkdir()
 
-        result = self._run_module("--version", cwd=caller)
+        result = self._run_installed_command("--version", cwd=caller)
 
         self.assertEqual(result.returncode, 0)
         self.assertEqual(result.stdout, "copyright-license-checker 2.0.1\n")
@@ -202,8 +200,8 @@ class TestLegacyCliSubprocess(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertIn("No license or copyright issues detected", result.stdout)
 
-    def test_module_cli_uses_repo_root_without_changing_patch_resolution(self) -> None:
-        """The namespaced CLI resolves the patch from the caller and config from its root."""
+    def test_installed_command_uses_repo_root_without_changing_patch_resolution(self) -> None:
+        """The installed command resolves the patch from the caller and config from its root."""
         caller = self.workspace / "caller"
         repository = self.workspace / "repository"
         caller.mkdir()
@@ -211,31 +209,33 @@ class TestLegacyCliSubprocess(unittest.TestCase):
         self._write_patch(caller, "patches/change.patch")
         (repository / ".licenseignore").write_text("src/example.py\n", encoding="utf-8")
 
-        result = self._run_module(
+        result = self._run_installed_command(
             "patches/change.patch", "--repo-root", str(repository), cwd=caller
         )
 
         self.assertEqual(result.returncode, 0)
         self.assertIn("No license or copyright issues detected", result.stdout)
 
-    def test_module_cli_derives_default_repo_name_from_relative_repo_root(self) -> None:
+    def test_installed_command_derives_default_repo_name_from_relative_repo_root(self) -> None:
         """A relative --repo-root of '.' still yields the directory name for config lookup."""
         repository = self.workspace / "meta-qcom-kernel"
         repository.mkdir()
         self._write_patch(repository)
 
-        result = self._run_module("change.patch", "--repo-root", ".", cwd=repository)
+        result = self._run_installed_command("change.patch", "--repo-root", ".", cwd=repository)
 
         self.assertIn("Using license from config: GPL-2.0", result.stdout)
 
-    def test_module_cli_maps_invalid_paths_and_scancode_failure_to_contract_codes(self) -> None:
+    def test_installed_command_maps_invalid_paths_and_scancode_failure_to_contract_codes(
+        self,
+    ) -> None:
         """The new CLI reserves codes 2 and 3 for usage and operational errors."""
         caller = self.workspace / "caller"
         caller.mkdir()
         self._write_patch(caller)
 
-        missing = self._run_module("missing.patch", cwd=caller)
-        failed_scancode = self._run_module(
+        missing = self._run_installed_command("missing.patch", cwd=caller)
+        failed_scancode = self._run_installed_command(
             "change.patch",
             cwd=caller,
             extra_environment={"SCANCODE_EXIT_CODE": "9"},
@@ -246,7 +246,7 @@ class TestLegacyCliSubprocess(unittest.TestCase):
         self.assertEqual(failed_scancode.returncode, 3)
         self.assertIn("checker execution failed", failed_scancode.stderr)
 
-    def test_module_cli_rejects_unexpandable_paths(self) -> None:
+    def test_installed_command_rejects_unexpandable_paths(self) -> None:
         """An unknown home directory is an input error for either path argument."""
         self._write_patch(self.workspace)
         unknown_home = "~__copyright_license_checker_no_such_user__"
@@ -257,14 +257,16 @@ class TestLegacyCliSubprocess(unittest.TestCase):
             ("--repo-root", ("change.patch", "--repo-root", unknown_home)),
         ):
             with self.subTest(argument=argument):
-                result = self._run_module(*args, cwd=self.workspace, extra_environment=environment)
+                result = self._run_installed_command(
+                    *args, cwd=self.workspace, extra_environment=environment
+                )
 
                 self.assertEqual(result.returncode, 2)
                 self.assertIn(f"cannot resolve {argument}", result.stderr)
                 self.assertIn(unknown_home, result.stderr)
                 self.assertNotIn("Traceback", result.stderr)
 
-    def test_module_cli_maps_unreadable_input_files_to_invalid_input_code(self) -> None:
+    def test_installed_command_maps_unreadable_input_files_to_invalid_input_code(self) -> None:
         """Non-UTF-8 patches and unreadable ignore files are input errors, not crashes."""
         caller = self.workspace / "caller"
         caller.mkdir()
@@ -272,15 +274,15 @@ class TestLegacyCliSubprocess(unittest.TestCase):
         self._write_patch(caller)
         (caller / ".licenseignore").mkdir()
 
-        binary_patch = self._run_module("binary.patch", cwd=caller)
-        ignore_directory = self._run_module("change.patch", cwd=caller)
+        binary_patch = self._run_installed_command("binary.patch", cwd=caller)
+        ignore_directory = self._run_installed_command("change.patch", cwd=caller)
 
         self.assertEqual(binary_patch.returncode, 2)
         self.assertIn("input file is not readable", binary_patch.stderr)
         self.assertEqual(ignore_directory.returncode, 2)
         self.assertIn(".licenseignore", ignore_directory.stderr)
 
-    def test_module_cli_exits_3_for_malformed_scancode_report(self) -> None:
+    def test_installed_command_exits_3_for_malformed_scancode_report(self) -> None:
         """Undecodable or structurally invalid ScanCode output is an execution failure."""
         caller = self.workspace / "caller"
         caller.mkdir()
@@ -288,7 +290,7 @@ class TestLegacyCliSubprocess(unittest.TestCase):
 
         for bad_report in ("binary", "missing_type"):
             with self.subTest(bad_report=bad_report):
-                result = self._run_module(
+                result = self._run_installed_command(
                     "change.patch",
                     cwd=caller,
                     extra_environment={"SCANCODE_BAD_REPORT": bad_report},
@@ -298,7 +300,7 @@ class TestLegacyCliSubprocess(unittest.TestCase):
                 self.assertIn("ScanCode", result.stderr)
                 self.assertNotIn("Traceback", result.stderr)
 
-    def test_module_cli_fails_when_license_discovery_scancode_fails(self) -> None:
+    def test_installed_command_fails_when_license_discovery_scancode_fails(self) -> None:
         """A ScanCode failure while reading LICENSE is not hidden by the config fallback."""
         caller = self.workspace / "caller"
         caller.mkdir()
@@ -306,19 +308,19 @@ class TestLegacyCliSubprocess(unittest.TestCase):
         (caller / ".licenseignore").write_text("src/example.py\n", encoding="utf-8")
         (caller / "LICENSE").write_text("license text\n", encoding="utf-8")
 
-        module = self._run_module(
+        installed = self._run_installed_command(
             "change.patch", cwd=caller, extra_environment={"SCANCODE_EXIT_CODE": "9"}
         )
         legacy = self._run_main(
             "change.patch", "org/repo", cwd=caller, extra_environment={"SCANCODE_EXIT_CODE": "9"}
         )
 
-        self.assertEqual(module.returncode, 3)
-        self.assertIn("ScanCode could not inspect", module.stderr)
+        self.assertEqual(installed.returncode, 3)
+        self.assertIn("ScanCode could not inspect", installed.stderr)
         self.assertEqual(legacy.returncode, 0)
         self.assertIn("Failed to detect license", legacy.stdout)
 
-    def test_module_cli_fails_when_license_discovery_report_is_malformed(self) -> None:
+    def test_installed_command_fails_when_license_discovery_report_is_malformed(self) -> None:
         """Malformed ScanCode output for LICENSE is not hidden by the config fallback."""
         caller = self.workspace / "caller"
         caller.mkdir()
@@ -329,14 +331,16 @@ class TestLegacyCliSubprocess(unittest.TestCase):
         for bad_report in ("binary", "missing_type"):
             with self.subTest(bad_report=bad_report):
                 environment = {"SCANCODE_BAD_REPORT": bad_report}
-                module = self._run_module("change.patch", cwd=caller, extra_environment=environment)
+                installed = self._run_installed_command(
+                    "change.patch", cwd=caller, extra_environment=environment
+                )
                 legacy = self._run_main(
                     "change.patch", "org/repo", cwd=caller, extra_environment=environment
                 )
 
-                self.assertEqual(module.returncode, 3)
-                self.assertIn("ScanCode could not inspect", module.stderr)
-                self.assertNotIn("Traceback", module.stderr)
+                self.assertEqual(installed.returncode, 3)
+                self.assertIn("ScanCode could not inspect", installed.stderr)
+                self.assertNotIn("Traceback", installed.stderr)
                 self.assertEqual(legacy.returncode, 0)
                 self.assertIn("Failed to detect license", legacy.stdout)
 
