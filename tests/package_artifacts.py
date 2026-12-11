@@ -66,6 +66,7 @@ class TestPackageArtifacts(unittest.TestCase):
 
     def test_installed_console_command_runs_outside_source_checkout(self) -> None:
         """Install the wheel with ScanCode and run its generated console command."""
+        wheel_path = self._wheel_path()
         subprocess.run(
             [
                 sys.executable,
@@ -74,7 +75,20 @@ class TestPackageArtifacts(unittest.TestCase):
                 "install",
                 "--quiet",
                 "--only-binary=lxml",
-                str(self._wheel_path()),
+                str(wheel_path),
+            ],
+            check=True,
+        )
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pip",
+                "install",
+                "--quiet",
+                "--force-reinstall",
+                "--no-deps",
+                str(wheel_path),
             ],
             check=True,
         )
