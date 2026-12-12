@@ -282,6 +282,20 @@ class TestLegacyCliSubprocess(unittest.TestCase):
         self.assertEqual(ignore_directory.returncode, 2)
         self.assertIn(".licenseignore", ignore_directory.stderr)
 
+    def test_installed_command_maps_invalid_ignore_pattern_to_invalid_input_code(self) -> None:
+        """A readable ignore file with a bad pattern is an input error, not a finding."""
+        caller = self.workspace / "caller"
+        caller.mkdir()
+        self._write_patch(caller)
+        (caller / ".licenseignore").write_text("\\\n", encoding="utf-8")
+
+        result = self._run_installed_command("change.patch", cwd=caller)
+
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("error: invalid pattern in", result.stderr)
+        self.assertIn(".licenseignore, line 1", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
     def test_installed_command_exits_3_for_malformed_scancode_report(self) -> None:
         """Undecodable or structurally invalid ScanCode output is an execution failure."""
         caller = self.workspace / "caller"
