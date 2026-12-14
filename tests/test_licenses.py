@@ -68,6 +68,12 @@ class TestIsLicenseAllowed(unittest.TestCase):
         self.assertTrue(is_permissive("MIT AND Apache-2.0"))
         self.assertFalse(is_permissive("MIT AND GPL-2.0-only"))
 
+    def test_bsd_x11_reference_is_permissive(self):
+        self.assertTrue(is_permissive("LicenseRef-scancode-bsd-x11"))
+
+    def test_bsd_x11_combined_with_bsd_3_clause_is_permissive(self):
+        self.assertTrue(is_permissive("LicenseRef-scancode-bsd-x11 AND BSD-3-Clause"))
+
 
 class TestGplOrLaterCompatibility(unittest.TestCase):
     """GPL `-or-later` compatibility remains unchanged."""
