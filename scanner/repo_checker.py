@@ -92,6 +92,7 @@ def detect_licenses(paths: list) -> dict:
                 f"scancode failed (exit code {result.returncode}): {result.stderr}"
             ) from error
 
+        _validate_report(data, result.returncode, result.stderr)
         files = _parsed_report(data)
 
         # Exit 1 is expected only when the report contains file-level scan errors.
@@ -103,9 +104,18 @@ def detect_licenses(paths: list) -> dict:
     return _results_by_original_path(files, staged_paths)
 
 
+def _validate_report(data: object, returncode: int, stderr: str) -> None:
+    """Reject malformed reports while preserving ScanCode diagnostics."""
+    if not isinstance(data, dict) or not isinstance(data.get("files"), list):
+        raise RuntimeError(
+            "scancode returned an invalid report: expected a 'files' list "
+            f"(exit code {returncode}): {stderr}"
+        )
+
+
 def _parsed_report(data: dict) -> list:
     """Return file entries, failing on errors without a file-level result."""
-    files = [entry for entry in data.get("files", []) if entry["type"] == "file"]
+    files = [entry for entry in data["files"] if entry["type"] == "file"]
 
     # A worker failure can leave a file out of the report entirely. Fail the scan
     # rather than treating that missing result as a file with no detected license.

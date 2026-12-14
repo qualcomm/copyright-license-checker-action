@@ -502,6 +502,31 @@ class TestRepoLicenseChecker(TempCwdMixin, unittest.TestCase):
         with scancode_mock_patcher(detections):
             return RepoLicenseChecker(list(detections), allowed or ALLOWED).run()
 
+    def test_malformed_report_preserves_scancode_diagnostics(self):
+        """A malformed report retains its reason, exit code and stderr."""
+        Path("Makefile").write_text("x\n", encoding="utf-8")
+        reports = ({}, {"files": None}, {"files": {}}, {"files": ""}, [], None, "invalid report")
+
+        for report in reports:
+            for exit_code in (0, 1, 2):
+                with self.subTest(report=report, exit_code=exit_code):
+
+                    def fake_run(
+                        cmd, report_json=json.dumps(report), returncode=exit_code, **_kwargs
+                    ):
+                        Path(cmd[cmd.index("--json-pp") + 1]).write_text(
+                            report_json, encoding="utf-8"
+                        )
+                        return MagicMock(returncode=returncode, stderr="ScanCode stderr detail")
+
+                    with mock_patch(SUBPROCESS_RUN, side_effect=fake_run):
+                        with self.assertRaises(RuntimeError) as caught:
+                            RepoLicenseChecker(["Makefile"], ALLOWED).run()
+                    self.assertIn("invalid report", str(caught.exception))
+                    self.assertIn("'files' list", str(caught.exception))
+                    self.assertIn(f"exit code {exit_code}", str(caught.exception))
+                    self.assertIn("ScanCode stderr detail", str(caught.exception))
+
     def test_allowed_license_passes(self):
         """A file carrying an allowed license raises no issue."""
         self.assertEqual(self.run_checker({"a.c": "MIT"}), ({}, {}))
