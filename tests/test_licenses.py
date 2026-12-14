@@ -122,6 +122,9 @@ class TestLicenseLists(unittest.TestCase):
     def test_default_license_is_permissive(self):
         self.assertIn("BSD-3-Clause-Clear", PERMISSIVE_LICENSES)
 
+    def test_ncsa_is_permissive(self):
+        self.assertTrue(is_permissive("NCSA"))
+
     def test_copyleft_membership(self):
         self.assertTrue(is_copyleft("GPL-2.0-only"))
         self.assertFalse(is_copyleft("MIT"))

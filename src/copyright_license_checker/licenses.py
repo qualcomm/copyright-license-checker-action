@@ -26,6 +26,7 @@ PERMISSIVE_LICENSES = [
     "LicenseRef-scancode-unicode",
     "Apache-2.0 WITH LLVM-exception",
     "Apache-2.0 WITH LLVM-exception AND Apache-2.0 AND LLVM-exception",
+    "NCSA",
 ]
 
 COPYLEFT_LICENSES = [
