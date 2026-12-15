@@ -57,7 +57,7 @@ runs:
           --strict --require-hashes --only-binary=lxml \
           "$ACTION_PATH/requirements.lock"
         uv --no-config pip install --python "$PYTHON_PATH" --no-deps \
-          --only-binary=lxml "$ACTION_PATH"
+          --no-build-isolation --only-binary=lxml "$ACTION_PATH"
         echo "venv_path=$VENV_PATH" >> "$GITHUB_OUTPUT"
         echo "python_path=$PYTHON_PATH" >> "$GITHUB_OUTPUT"
         trap - ERR

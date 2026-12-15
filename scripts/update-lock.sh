@@ -33,4 +33,5 @@ uv pip compile \
     --custom-compile-command './scripts/update-lock.sh' \
     --output-file requirements.lock \
     "$@" \
-    requirements.txt
+    requirements.txt \
+    requirements-build.txt
