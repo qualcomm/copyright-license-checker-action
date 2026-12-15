@@ -45,6 +45,21 @@ jobs:
 
 ```
 
+## Standalone CLI
+
+The installed `copyright-license-checker` command is strict by default: an
+operational ScanCode failure while it inspects the repository license exits
+with an error rather than silently choosing a fallback license.
+
+```sh
+copyright-license-checker PATCH_FILE [REPO_NAME] [--repo-root PATH] [--strict | --no-strict]
+```
+
+Use `--no-strict` only when the caller intentionally needs the legacy
+behavior: warn about a failed repository-license scan, then use the configured
+or default license. The GitHub Action passes `--no-strict` because preserving
+that legacy Action behavior is part of its compatibility contract.
+
 ### Inputs
 
 | Input | Default | Description |

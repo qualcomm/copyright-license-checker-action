@@ -32,4 +32,5 @@ class TestActionDefinition(unittest.TestCase):
         """Pass the checked-out workspace explicitly to the installed checker."""
         self.assertIn("copyright-license-checker \\", self.action_definition)
         self.assertIn('--repo-root "$GITHUB_WORKSPACE"', self.action_definition)
+        self.assertIn("--no-strict", self.action_definition)
         self.assertNotIn('python "$ACTION_PATH/main.py"', self.action_definition)

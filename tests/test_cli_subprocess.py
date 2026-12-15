@@ -300,28 +300,37 @@ class TestLegacyCliSubprocess(unittest.TestCase):
                 self.assertIn("ScanCode", result.stderr)
                 self.assertNotIn("Traceback", result.stderr)
 
-    def test_installed_command_fails_when_license_discovery_scancode_fails(self) -> None:
-        """A ScanCode failure while reading LICENSE is not hidden by the config fallback."""
+    def test_no_strict_matches_legacy_for_license_discovery_scancode_failure(self) -> None:
+        """Non-strict mode falls back for LICENSE scan failures, unlike the default."""
         caller = self.workspace / "caller"
         caller.mkdir()
         self._write_patch(caller)
         (caller / ".licenseignore").write_text("src/example.py\n", encoding="utf-8")
         (caller / "LICENSE").write_text("license text\n", encoding="utf-8")
 
-        installed = self._run_installed_command(
+        strict = self._run_installed_command(
             "change.patch", cwd=caller, extra_environment={"SCANCODE_EXIT_CODE": "9"}
+        )
+        non_strict = self._run_installed_command(
+            "change.patch",
+            "--no-strict",
+            cwd=caller,
+            extra_environment={"SCANCODE_EXIT_CODE": "9"},
         )
         legacy = self._run_main(
             "change.patch", "org/repo", cwd=caller, extra_environment={"SCANCODE_EXIT_CODE": "9"}
         )
 
-        self.assertEqual(installed.returncode, 3)
-        self.assertIn("ScanCode could not inspect", installed.stderr)
+        self.assertEqual(strict.returncode, 3)
+        self.assertIn("ScanCode could not inspect", strict.stderr)
+        self.assertEqual(non_strict.returncode, legacy.returncode)
+        self.assertEqual(non_strict.returncode, 0)
+        self.assertIn("Failed to detect license", non_strict.stdout)
         self.assertEqual(legacy.returncode, 0)
         self.assertIn("Failed to detect license", legacy.stdout)
 
-    def test_installed_command_fails_when_license_discovery_report_is_malformed(self) -> None:
-        """Malformed ScanCode output for LICENSE is not hidden by the config fallback."""
+    def test_no_strict_matches_legacy_for_malformed_license_report(self) -> None:
+        """Non-strict mode falls back when LICENSE ScanCode output is malformed."""
         caller = self.workspace / "caller"
         caller.mkdir()
         self._write_patch(caller)
@@ -331,16 +340,25 @@ class TestLegacyCliSubprocess(unittest.TestCase):
         for bad_report in ("binary", "missing_type"):
             with self.subTest(bad_report=bad_report):
                 environment = {"SCANCODE_BAD_REPORT": bad_report}
-                installed = self._run_installed_command(
+                strict = self._run_installed_command(
                     "change.patch", cwd=caller, extra_environment=environment
+                )
+                non_strict = self._run_installed_command(
+                    "change.patch",
+                    "--no-strict",
+                    cwd=caller,
+                    extra_environment=environment,
                 )
                 legacy = self._run_main(
                     "change.patch", "org/repo", cwd=caller, extra_environment=environment
                 )
 
-                self.assertEqual(installed.returncode, 3)
-                self.assertIn("ScanCode could not inspect", installed.stderr)
-                self.assertNotIn("Traceback", installed.stderr)
+                self.assertEqual(strict.returncode, 3)
+                self.assertIn("ScanCode could not inspect", strict.stderr)
+                self.assertNotIn("Traceback", strict.stderr)
+                self.assertEqual(non_strict.returncode, legacy.returncode)
+                self.assertEqual(non_strict.returncode, 0)
+                self.assertIn("Failed to detect license", non_strict.stdout)
                 self.assertEqual(legacy.returncode, 0)
                 self.assertIn("Failed to detect license", legacy.stdout)
 

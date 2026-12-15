@@ -77,6 +77,7 @@ runs:
           "$PATCH_FILE" \
           "$REPO_NAME" \
           --repo-root "$GITHUB_WORKSPACE" \
+          --no-strict \
           --mode "$MODE" \
           --proprietary-entities "$PROPRIETARY_ENTITIES"
       shell: bash
