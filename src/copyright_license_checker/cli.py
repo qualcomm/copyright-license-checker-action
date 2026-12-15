@@ -14,7 +14,11 @@ from pathlib import Path
 from . import __version__, config
 from .copyright_checker import CopyrightChecker, DEFAULT_INTERNAL_ENTITIES
 from .exceptions import CheckerExecutionError, InvalidConfigurationError
-from .license_scancode import LicenseChecker
+from .license_scancode import (
+    LicenseChecker,
+    _scancode_license_expression,
+    _scancode_report_files,
+)
 from .licenses import (
     COPYLEFT_LICENSES,
     PERMISSIVE_LICENSES,
@@ -68,12 +72,14 @@ def detect_license_from_file(license_file_path: Path | str, strict: bool = False
             data = json.loads(output_file.read_text(encoding="utf-8"))
 
             # Extract the license from the first file result
-            for file_result in data.get("files", []):
-                if file_result["type"] == "file":
-                    license_detections = file_result.get("license_detections", [])
-                    if license_detections:
-                        # Return the SPDX license expression
-                        return license_detections[0].get("license_expression_spdx", None)
+            for file_result in _scancode_report_files(data):
+                file_type = file_result["type"]
+                if not isinstance(file_type, str):
+                    raise TypeError("ScanCode file type must be a string")
+                if file_type == "file":
+                    expression = _scancode_license_expression(file_result)
+                    if expression is not None:
+                        return expression
 
             return None
     except (
