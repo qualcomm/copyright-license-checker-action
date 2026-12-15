@@ -419,6 +419,7 @@ class TestLegacyCliSubprocess(unittest.TestCase):
             *arguments,
             cwd=repository,
             detections={"0_added.txt": "GPL-2.0-only"},
+            extra_environment={"GITHUB_ACTIONS": "false"},
         )
         action_result = self._run_installed_command(
             *arguments,
@@ -429,6 +430,7 @@ class TestLegacyCliSubprocess(unittest.TestCase):
 
         annotation = "::error file=src/example.py::Incompatible license added: GPL-2.0-only\n"
         self.assertEqual(direct_result.returncode, 1)
+        self.assertNotIn(annotation, direct_result.stdout)
         self.assertEqual(action_result.returncode, direct_result.returncode)
         self.assertEqual(action_result.stdout.removesuffix(annotation), direct_result.stdout)
         self.assertTrue(action_result.stdout.endswith(annotation))
