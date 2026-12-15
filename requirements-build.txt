@@ -1,0 +1,3 @@
+# Build-time dependencies for the local Action package installation.
+# Keep these compatible with pyproject.toml's [build-system].requires.
+setuptools>=77
