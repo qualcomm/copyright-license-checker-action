@@ -370,6 +370,15 @@ def parse_cli_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="CSV additional internal copyright-holder strings.",
     )
     parser.add_argument(
+        "--strict",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help=(
+            "Fail when ScanCode cannot inspect the repository license (default). "
+            "Use --no-strict to warn and fall back to configuration."
+        ),
+    )
+    parser.add_argument(
         "--version",
         action="version",
         version=f"copyright-license-checker {__version__}",
@@ -553,7 +562,7 @@ def main(argv: list[str] | None = None) -> int:
             repo_root,
             args.mode,
             args.proprietary_entities,
-            strict=True,
+            strict=args.strict,
         )
     except InvalidConfigurationError as exc:
         print(f"error: {exc}", file=sys.stderr)
