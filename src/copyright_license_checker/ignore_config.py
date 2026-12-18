@@ -5,9 +5,12 @@
 Module to load optional .licenseignore configuration.
 """
 
+import re
 from pathlib import Path
 
 import pathspec
+
+from .exceptions import InvalidConfigurationError
 
 
 class IgnoreConfig:
@@ -22,14 +25,26 @@ class IgnoreConfig:
         Args:
             ignore_path (Path | None): Path to the ignore file. Defaults to
                 '.licenseignore' in the current directory for compatibility.
+
+        Raises:
+            InvalidConfigurationError: If a line is not a valid pattern.
         """
         path = Path(ignore_path) if ignore_path is not None else Path(".licenseignore")
 
         if path.exists():
             lines = path.read_text(encoding="utf-8").splitlines()
-            self.patterns = [
-                line.strip() for line in lines if line.strip() and not line.strip().startswith("#")
-            ]
+            self.patterns = []
+            for number, line in enumerate(lines, start=1):
+                pattern = line.strip()
+                if not pattern or pattern.startswith("#"):
+                    continue
+                try:
+                    pathspec.patterns.GitWildMatchPattern(pattern)
+                except (ValueError, re.error) as exc:
+                    raise InvalidConfigurationError(
+                        f"invalid pattern in {path}, line {number}: {pattern!r}: {exc}"
+                    ) from exc
+                self.patterns.append(pattern)
             self.spec = pathspec.PathSpec.from_lines("gitwildmatch", self.patterns)
         else:
             self.patterns = []

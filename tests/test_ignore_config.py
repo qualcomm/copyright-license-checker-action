@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from copyright_license_checker.exceptions import InvalidConfigurationError
 from scanner.ignore_config import IgnoreConfig
 
 
@@ -55,6 +56,15 @@ class TestIgnoreConfigLoading(IgnoreConfigTestCase):
             self.write_ignore("# a comment\n\nvendor/**\n\n  # indented comment\n")
         )
         self.assertEqual(config.patterns, ["vendor/**"])
+
+    def test_invalid_pattern_is_reported_with_its_line(self):
+        """A pattern that cannot be compiled is a configuration error."""
+        for pattern in ("\\", "!", "[z-a]"):
+            with self.subTest(pattern=pattern):
+                path = self.write_ignore(f"# header\nvendor/**\n{pattern}\n")
+                with self.assertRaises(InvalidConfigurationError) as caught:
+                    IgnoreConfig(path)
+                self.assertIn(f"{path}, line 3: {pattern!r}", str(caught.exception))
 
     def test_patterns_are_stripped(self):
         """Surrounding whitespace is removed from each pattern."""
