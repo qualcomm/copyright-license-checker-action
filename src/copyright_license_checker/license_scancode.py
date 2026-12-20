@@ -27,6 +27,27 @@ from .patch import Patch
 warnings.filterwarnings("ignore", message="Libmagic magic database not found")
 
 
+def _scancode_report_files(data: dict) -> list:
+    """Require the file list that both scanner report consumers use."""
+    files = data["files"]
+    if not isinstance(files, list):
+        raise TypeError("ScanCode report files must be a list")
+    return files
+
+
+def _scancode_license_expression(file_result: dict) -> str | None:
+    """Return the first string expression, or None for a valid empty detection list."""
+    detections = file_result.get("license_detections", [])
+    if not isinstance(detections, list):
+        raise TypeError("ScanCode license detections must be a list")
+    if not detections:
+        return None
+    expression = detections[0]["license_expression_spdx"]
+    if not isinstance(expression, str):
+        raise TypeError("ScanCode license expression must be a string")
+    return expression
+
+
 def _route_license_message(
     message: str, expression: str, issues: list, warning_messages: list
 ) -> None:
@@ -144,17 +165,20 @@ class LicenseChecker:
     def _parse_scancode_report(data: dict, file_map: dict) -> dict:
         """Map a ScanCode JSON report onto (change index, content type) license results."""
         results = {}
-        for file_result in data.get("files", []):
-            if file_result["type"] != "file":
+        for file_result in _scancode_report_files(data):
+            file_type = file_result["type"]
+            if not isinstance(file_type, str):
+                raise TypeError("ScanCode file type must be a string")
+            if file_type != "file":
                 continue
 
             filename = os.path.basename(file_result["path"])
             if filename not in file_map:
                 continue
 
-            licenses = ""
-            if len(file_result.get("license_detections", [])):
-                licenses = file_result["license_detections"][0]["license_expression_spdx"]
+            licenses = _scancode_license_expression(file_result)
+            if licenses is None:
+                licenses = ""
 
             change_idx, content_type = file_map[filename]
             results[(change_idx, content_type)] = licenses
