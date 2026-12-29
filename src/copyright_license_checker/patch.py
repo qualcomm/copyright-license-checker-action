@@ -28,7 +28,9 @@ class Patch:
         self.patchfile = Path(patchfile)
         self.ignore_config = IgnoreConfig(ignore_path)
 
-        self.patch_content = self.patchfile.read_text(encoding="utf-8")
+        # git writes the raw bytes of any file it takes for text, so the patch
+        # is not always valid UTF-8.
+        self.patch_content = self.patchfile.read_text(encoding="utf-8", errors="replace")
 
         # Split patch into meta (git commit, summary) vs. code content
         file_delimiter_regex = r"^diff .* b\/(?P<file_name>.*)$"
