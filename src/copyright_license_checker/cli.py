@@ -6,6 +6,7 @@ import csv
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -521,18 +522,22 @@ def legacy_main() -> None:
 
 def _validate_input_files(patch_path: Path, ignore_path: Path) -> None:
     """
-    Ensure the patch and optional ignore file can be read as UTF-8 text.
+    Ensure the patch and optional ignore file can be read.
+
+    The patch may hold bytes that are not UTF-8, but a patch that is not empty
+    must have at least one diff line, so that nothing passes unchecked.
 
     Raises:
-        InvalidConfigurationError: If either file cannot be read or decoded.
+        InvalidConfigurationError: If either file cannot be used.
     """
-    for path, required in ((patch_path, True), (ignore_path, False)):
-        if not required and not path.exists():
-            continue
-        try:
-            path.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError) as exc:
-            raise InvalidConfigurationError(f"input file is not readable: {path}: {exc}") from exc
+    try:
+        patch_text = patch_path.read_text(encoding="utf-8", errors="replace")
+        if ignore_path.exists():
+            ignore_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise InvalidConfigurationError(f"input file is not readable: {exc}") from exc
+    if patch_text.strip() and not re.search(r"^diff ", patch_text, re.MULTILINE):
+        raise InvalidConfigurationError(f"input file is not readable: {patch_path}: no diff found")
 
 
 def _normalize_cli_path(path: Path, argument: str, *, resolve: bool = False) -> Path:

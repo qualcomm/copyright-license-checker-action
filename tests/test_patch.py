@@ -52,6 +52,24 @@ class PatchTestCase(unittest.TestCase):
         return Patch(write_patch(self.tmp.name, content))
 
 
+class TestPatchEncoding(PatchTestCase):
+    """Patches with bytes that are not UTF-8."""
+
+    def test_non_utf8_content_does_not_hide_other_files(self):
+        """Raw bytes of one file leave the rest of the patch readable."""
+        path = Path(self.tmp.name, "raw.patch")
+        path.write_bytes(
+            b"diff --git a/logo.bgra b/logo.bgra\nnew file mode 100644\n"
+            b"--- /dev/null\n+++ b/logo.bgra\n@@ -0,0 +1 @@\n+\x81\xff\n"
+            b"diff --git a/old.py b/old.py\nnew file mode 100644\n"
+            b"--- /dev/null\n+++ b/old.py\n@@ -0,0 +1 @@\n+# caf\xe9\n"
+        )
+
+        names = [change["path_name"] for change in Patch(path).get_changes()]
+
+        self.assertIn("old.py", names)
+
+
 class TestPatchChangeTypes(PatchTestCase):
     """Change-type classification."""
 
