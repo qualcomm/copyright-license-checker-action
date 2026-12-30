@@ -181,20 +181,20 @@ The following scenarios generate **WARNINGS** but do NOT block the build:
 
 **What triggers this:**
 - Scancode detects uncertain or unknown license patterns
-- Any `LicenseRef-scancode-*` license that is not in the known permissive list
+- Any unrecognized `LicenseRef-scancode-*` license, subject to the proprietary marker rule below
 - Ambiguous license text that scancode cannot confidently identify
 
 **Specific patterns treated as warnings:**
 - `LicenseRef-scancode-unknown-*` (e.g., `LicenseRef-scancode-unknown-license-reference`)
 - `LicenseRef-scancode-warranty-disclaimer` (just a disclaimer, not a license)
 - `LicenseRef-scancode-proprietary-*` (when mixed with other uncertain licenses)
-- Any other `LicenseRef-scancode-*` not explicitly in the permissive list
+- Other `LicenseRef-scancode-*` identifiers absent from both known license lists
 
 **How it works:**
 The action intelligently evaluates license expressions:
 1. If ALL licenses in the expression are uncertain/unknown → **WARNING**
 2. If ANY license is a known incompatible license (GPL, AGPL, etc.) → **BLOCKING ERROR**
-3. Mixed uncertain licenses are treated as warnings to allow manual review
+3. An allowed license alternative passes before these warning rules are applied
 
 **Mode note:** In `mode: proprietary`, deleting a `LicenseRef-scancode-*`
 reference without adding a replacement license is a **BLOCKING ERROR**. This

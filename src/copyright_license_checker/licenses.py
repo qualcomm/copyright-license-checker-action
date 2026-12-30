@@ -75,7 +75,9 @@ def is_uncertain_expression(expression: str) -> bool:
     if len(licenses) == 1 and licenses[0] == PROPRIETARY_LICENSE:
         return False
     return all(
-        license_id.startswith("LicenseRef-scancode-") and license_id not in PERMISSIVE_LICENSES
+        license_id.startswith("LicenseRef-scancode-")
+        and license_id not in PERMISSIVE_LICENSES
+        and not is_copyleft(license_id)
         for license_id in licenses
     )
 

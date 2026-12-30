@@ -107,6 +107,17 @@ class TestUncertainExpressions(unittest.TestCase):
             )
         )
 
+    def test_known_scancode_copyleft_reference_is_not_uncertain(self):
+        known_reference = "LicenseRef-scancode-agpl-2.0"
+        unknown_reference = "LicenseRef-scancode-unknown-license-reference"
+        for expression in (
+            known_reference,
+            f"{known_reference} AND {unknown_reference}",
+            f"{known_reference} OR {unknown_reference}",
+        ):
+            with self.subTest(expression=expression):
+                self.assertFalse(is_uncertain_expression(expression))
+
     def test_all_unknown_components_are_uncertain(self):
         self.assertTrue(
             is_uncertain_expression(
